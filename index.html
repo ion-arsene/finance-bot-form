@@ -65,6 +65,32 @@
   input[readonly] { opacity: .75; }
   #scan-error { margin: -10px 0 14px; }
   #debug { white-space: pre-wrap; font: 13px monospace; color: var(--text); margin-bottom: 80px; }
+  /* ---- introducere manuală a bonului ---- */
+  #manual-offer[hidden], #manual[hidden] { display: none; }
+  #manual-offer {
+    margin: -6px 0 18px; padding: 12px 14px; border-radius: 12px; background: var(--field);
+    display: flex; align-items: center; gap: 10px; font-size: 14px;
+  }
+  #manual-offer span { flex: 1; color: var(--hint); }
+  .link-btn { border: 0; background: transparent; color: var(--accent); font-family: inherit; font-size: 15px;
+              font-weight: 600; padding: 6px 0; }
+  #manual { margin-bottom: 22px; padding: 14px; border-radius: 14px; border: 2px solid var(--field); }
+  #manual h2 { font-size: 17px; margin: 0 0 4px; }
+  #manual p { margin: 0 0 12px; font-size: 14px; color: var(--hint); }
+  .receipt-figure { display: flex; justify-content: center; margin: 0 0 14px; }
+  .receipt-figure svg { width: 100%; max-width: 330px; height: auto; filter: drop-shadow(0 2px 6px rgba(0,0,0,.18)); }
+  .badge { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px;
+           border-radius: 50%; color: #fff; font-size: 12px; font-weight: 700; margin-right: 6px;
+           text-transform: none; vertical-align: -4px; }
+  .c1 { background: #2a78b5; } .c2 { background: #e07b20; } .c3 { background: #2e9e5b; } .c4 { background: #8a4fc2; }
+  #manual .field { margin-bottom: 14px; }
+  #manual input { text-transform: none; }
+  #manual-ecc { text-transform: uppercase; }
+  .manual-actions { display: flex; gap: 10px; }
+  .manual-actions button { flex: 1; padding: 13px; border-radius: 12px; font-family: inherit; font-size: 16px;
+                           font-weight: 600; border: 0; }
+  #manual-apply { background: var(--accent); color: var(--accent-text); }
+  #manual-cancel { background: var(--field); color: var(--text); }
 </style>
 </head>
 <body>
@@ -72,6 +98,96 @@
 <form id="form" novalidate autocomplete="off">
   <button id="scan" type="button" hidden>📷 Scanează bonul</button>
   <div class="error" id="scan-error" role="alert"></div>
+  <div id="manual-offer" hidden>
+    <span>Nu se citește codul QR?</span>
+    <button id="manual-open" class="link-btn" type="button">✍️ Introdu datele de pe bon</button>
+  </div>
+
+  <div id="manual" hidden>
+    <h2>✍️ Datele de pe bon</h2>
+    <p>Caută pe bon cele 4 informații din chenarele colorate (bonul de mai jos e doar un exemplu).</p>
+    <div class="receipt-figure">
+      <svg viewBox="0 0 330 560" role="img" aria-label="Exemplu de bon fiscal: numărul de înregistrare sus, totalul, data și numărul bonului jos">
+        <path d="M6 4 H324 V538 l-13 14 -13 -14 -13 14 -13 -14 -13 14 -13 -14 -13 14 -13 -14 -13 14 -13 -14 -13 14 -13 -14 -13 14 -13 -14 -13 14 -13 -14 -13 14 -13 -14 -13 14 -13 -14 -13 14 -13 -14 -13 14 -13 -14 -13 14 -14 -14 Z" fill="#ffffff"/>
+        <g font-family="ui-monospace, Menlo, Consolas, monospace" font-size="12" fill="#222">
+          <text x="165" y="30" text-anchor="middle" font-weight="700">MAGAZIN EXEMPLU S.R.L.</text>
+          <text x="165" y="48" text-anchor="middle">COD FISCAL: 1000000000000</text>
+          <text x="165" y="66" text-anchor="middle">mun. Chișinău, str. Exemplu 1</text>
+          <text x="165" y="90" text-anchor="middle" font-size="11.5">NUMARUL DE ÎNREGISTRARE: J700000001</text>
+          <text x="18" y="112" fill="#999">- - - - - - - - - - - - - - - - - - - - - -</text>
+          <text x="18" y="132">PÂINE ALBĂ</text><text x="312" y="132" text-anchor="end">1.000 x 21.50</text>
+          <text x="312" y="150" text-anchor="end">21.50 A</text>
+          <text x="18" y="170" fill="#999">- - - - - - - - - - - - - - - - - - - - - -</text>
+          <text x="18" y="194" font-weight="700" font-size="14">TOTAL</text>
+          <text x="312" y="194" text-anchor="end" font-weight="700" font-size="14">21.50</text>
+          <text x="18" y="216" fill="#999">- - - - - - - - - - - - - - - - - - - - - -</text>
+          <text x="18" y="236">TVA A 20.00%</text><text x="312" y="236" text-anchor="end">3.58</text>
+          <text x="18" y="256">CARD</text><text x="312" y="256" text-anchor="end">21.50</text>
+          <text x="18" y="276" fill="#999">- - - - - - - - - - - - - - - - - - - - - -</text>
+          <text x="18" y="300">DATA 07.12.2026</text><text x="312" y="300" text-anchor="end">ORA 19:06:12</text>
+          <text x="18" y="322" fill="#888">BON FISCAL</text><text x="312" y="322" text-anchor="end" fill="#888">№: 0165</text>
+          <text x="18" y="342" fill="#888">NUMĂRUL FABRICĂRII</text><text x="312" y="342" text-anchor="end" fill="#888">MD10000001</text>
+          <text x="165" y="370" text-anchor="middle" font-weight="700" font-size="13">0000123456</text>
+        </g>
+        <!-- cod QR (șters, ca un bon deteriorat) -->
+        <g transform="translate(115 392)" fill="#222">
+          <rect width="100" height="100" fill="#fff"/>
+          <rect x="0" y="0" width="30" height="30"/><rect x="5" y="5" width="20" height="20" fill="#fff"/><rect x="10" y="10" width="10" height="10"/>
+          <rect x="70" y="0" width="30" height="30"/><rect x="75" y="5" width="20" height="20" fill="#fff"/><rect x="80" y="10" width="10" height="10"/>
+          <rect x="0" y="70" width="30" height="30"/><rect x="5" y="75" width="20" height="20" fill="#fff"/><rect x="10" y="80" width="10" height="10"/>
+          <rect x="40" y="5" width="8" height="8"/><rect x="52" y="15" width="8" height="8"/><rect x="40" y="40" width="8" height="8"/>
+          <rect x="60" y="45" width="8" height="8"/><rect x="45" y="60" width="8" height="8"/><rect x="75" y="70" width="8" height="8"/>
+          <rect x="85" y="85" width="8" height="8"/><rect x="55" y="80" width="8" height="8"/><rect x="5" y="45" width="8" height="8"/>
+          <path d="M-6 58 C 30 40, 70 75, 108 50 L108 66 C 70 90, 30 56, -6 74 Z" fill="#fff" opacity=".85"/>
+        </g>
+        <!-- chenare colorate -->
+        <g fill="none" stroke-width="3">
+          <rect x="12" y="76" width="306" height="21" rx="5" stroke="#2a78b5"/>
+          <rect x="12" y="178" width="306" height="24" rx="5" stroke="#e07b20"/>
+          <rect x="12" y="285" width="128" height="22" rx="5" stroke="#2e9e5b"/>
+          <rect x="105" y="353" width="120" height="25" rx="5" stroke="#8a4fc2"/>
+        </g>
+        <g font-family="-apple-system, Segoe UI, Roboto, sans-serif" font-size="12" font-weight="700" fill="#fff" text-anchor="middle">
+          <circle cx="12" cy="76" r="10" fill="#2a78b5"/><text x="12" y="80">1</text>
+          <circle cx="12" cy="178" r="10" fill="#e07b20"/><text x="12" y="182">2</text>
+          <circle cx="140" cy="285" r="10" fill="#2e9e5b"/><text x="140" y="289">3</text>
+          <circle cx="225" cy="353" r="10" fill="#8a4fc2"/><text x="225" y="357">4</text>
+        </g>
+        <g font-family="-apple-system, Segoe UI, Roboto, sans-serif" font-size="11" fill="#c0392b" font-weight="600">
+          <text x="230" y="372">← nu „№: 0165”</text>
+        </g>
+      </svg>
+    </div>
+
+    <div class="field">
+      <label for="manual-ecc"><span class="badge c1">1</span>Numărul de înregistrare</label>
+      <input id="manual-ecc" type="text" inputmode="text" autocapitalize="characters" maxlength="20"
+             placeholder="ex. J702002109" aria-describedby="manual-ecc-error">
+      <div class="error" id="manual-ecc-error" role="alert"></div>
+    </div>
+    <div class="field">
+      <label for="manual-total"><span class="badge c2">2</span>Total</label>
+      <input id="manual-total" type="text" inputmode="decimal" maxlength="10" placeholder="0,00"
+             aria-describedby="manual-total-error">
+      <div class="error" id="manual-total-error" role="alert"></div>
+    </div>
+    <div class="field">
+      <label for="manual-date"><span class="badge c3">3</span>Data de pe bon</label>
+      <input id="manual-date" type="date" aria-describedby="manual-date-error">
+      <div class="error" id="manual-date-error" role="alert"></div>
+    </div>
+    <div class="field">
+      <label for="manual-number"><span class="badge c4">4</span>Numărul bonului (cel de jos)</label>
+      <input id="manual-number" type="text" inputmode="numeric" maxlength="12" placeholder="ex. 0000268011"
+             aria-describedby="manual-number-error">
+      <div class="error" id="manual-number-error" role="alert"></div>
+    </div>
+    <div class="manual-actions">
+      <button id="manual-cancel" type="button">Renunță</button>
+      <button id="manual-apply" type="button">Folosește datele</button>
+    </div>
+  </div>
+
   <div id="receipt-banner" hidden>
     🧾 <span id="receipt-text"></span>
     <button id="receipt-clear" type="button" aria-label="Renunță la bon">✕</button>
@@ -172,7 +288,7 @@
   var RECEIPT_RE = /^https:\/\/mev\.sfs\.md\/receipt-verifier\/([A-Za-z0-9]{1,20})\/(\d{1,7}(?:\.\d{1,2})?)\/(\d{1,12})\/(\d{4})-(\d{2})-(\d{2})\/?$/;
   var receiptLink = null;
 
-  function applyReceipt(text) {
+  function applyReceipt(text, label) {
     var m = RECEIPT_RE.exec((text || "").trim());
     if (!m) { $("scan-error").textContent = "Acesta nu e un bon fiscal (cod QR SFS)."; return false; }
     var iso = m[4] + "-" + m[5] + "-" + m[6];
@@ -185,7 +301,7 @@
     amount.readOnly = true; date.readOnly = true;
     [amount, date].forEach(function (el) { clearError(el, el.id + "-error"); });
     $("scan-error").textContent = "";
-    $("receipt-text").textContent = "Bon scanat · " + amount.value + " MDL · " + m[6] + "." + m[5] + "." + m[4];
+    $("receipt-text").textContent = (label || "Bon scanat") + " · " + amount.value + " MDL · " + m[6] + "." + m[5] + "." + m[4];
     $("receipt-banner").hidden = false;
     if (!category.querySelector('option[value="auto"]')) {
       var o = document.createElement("option");
@@ -208,6 +324,74 @@
   }
   $("receipt-clear").addEventListener("click", clearReceipt);
   window.__applyReceipt = applyReceipt;  // pentru testare în browser, în afara Telegram
+
+  // ---- introducere manuală: după 10 s de scanare fără succes, sau direct unde nu există scanner ----
+  var SCAN_GIVE_UP_MS = 10000;
+  var scanTimer = null;
+  var mEcc = $("manual-ecc"), mTotal = $("manual-total"), mDate = $("manual-date"), mNumber = $("manual-number");
+  mDate.max = today;
+
+  function showManualOffer() { $("manual-offer").hidden = false; }
+  function openManual() {
+    $("manual-offer").hidden = true;
+    $("manual").hidden = false;
+    if (!mDate.value) mDate.value = today;
+    $("manual").scrollIntoView({ behavior: "smooth", block: "start" });
+    mEcc.focus();
+  }
+  function closeManual() { $("manual").hidden = true; showManualOffer(); }
+  $("manual-open").addEventListener("click", openManual);
+  $("manual-cancel").addEventListener("click", closeManual);
+  window.__showManualOffer = showManualOffer;
+
+  mEcc.addEventListener("input", function () {
+    var v = mEcc.value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (v !== mEcc.value) mEcc.value = v;
+    clearError(mEcc, "manual-ecc-error");
+  });
+  mTotal.addEventListener("beforeinput", function (e) { if (e.data && /[^\d.,]/.test(e.data)) e.preventDefault(); });
+  mTotal.addEventListener("input", function () {
+    var v = sanitize(mTotal.value);
+    if (v !== mTotal.value) mTotal.value = v;
+    clearError(mTotal, "manual-total-error");
+  });
+  mNumber.addEventListener("beforeinput", function (e) { if (e.data && /\D/.test(e.data)) e.preventDefault(); });
+  mNumber.addEventListener("input", function () {
+    var v = mNumber.value.replace(/\D/g, "");
+    if (v !== mNumber.value) mNumber.value = v;
+    clearError(mNumber, "manual-number-error");
+  });
+  mDate.addEventListener("change", function () { clearError(mDate, "manual-date-error"); });
+
+  function manualLink() {
+    var ok = true, first = null;
+    function fail(el, msg) { setError(el, el.id + "-error", msg); ok = false; first = first || el; }
+    var ecc = mEcc.value.trim();
+    var totalRaw = mTotal.value.trim(), total = totalRaw ? parseFloat(totalRaw.replace(",", ".")) : NaN;
+    var number = mNumber.value.replace(/^0+/, "");
+    if (!ecc) fail(mEcc, "Scrie numărul de înregistrare (ex. J702002109).");
+    if (!totalRaw) fail(mTotal, "Scrie totalul de pe bon.");
+    else if (!(total > 0)) fail(mTotal, "Totalul trebuie să fie mai mare decât 0.");
+    else if (total > MAX_AMOUNT) fail(mTotal, "Totalul depășește 1 000 000 MDL.");
+    if (!mDate.value) fail(mDate, "Alege data de pe bon.");
+    else if (mDate.value > today) fail(mDate, "Data nu poate fi în viitor.");
+    if (!mNumber.value) fail(mNumber, "Scrie numărul bonului (cel de jos, ex. 0000268011).");
+    else if (!number) fail(mNumber, "Numărul bonului nu poate fi doar zerouri.");
+    if (!ok) { first.focus(); return null; }
+    var parts = totalRaw.split(",");
+    var amountText = parts[0] + "." + (parts[1] || "").padEnd(2, "0");
+    return "https://mev.sfs.md/receipt-verifier/" + ecc + "/" + amountText + "/" + number + "/" + mDate.value;
+  }
+
+  $("manual-apply").addEventListener("click", function () {
+    var link = manualLink();
+    if (!link) return;
+    if (applyReceipt(link, "Bon introdus manual")) {
+      $("manual").hidden = true;
+      $("manual-offer").hidden = true;
+      $("category").scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  });
 
   function setError(el, id, msg) { el.classList.add("invalid"); $(id).textContent = msg; }
   function clearError(el, id) { el.classList.remove("invalid"); $(id).textContent = ""; }
@@ -278,11 +462,28 @@
       $("scan").hidden = false;
       $("scan").addEventListener("click", function () {
         $("scan-error").textContent = "";
+        clearTimeout(scanTimer);
+        // Scannerul acoperă tot ecranul: după 10 s fără cod citit îl închidem și oferim introducerea manuală.
+        scanTimer = setTimeout(function () {
+          scanTimer = null;
+          if (tg.closeScanQrPopup) tg.closeScanQrPopup();
+          showManualOffer();
+          $("manual-offer").scrollIntoView({ behavior: "smooth", block: "center" });
+        }, SCAN_GIVE_UP_MS);
         tg.showScanQrPopup({ text: "Îndreaptă camera spre codul QR de pe bon" }, function (text) {
-          applyReceipt(text);
+          clearTimeout(scanTimer);
+          scanTimer = null;
+          if (!applyReceipt(text)) showManualOffer();
           return true;  // închide scannerul după primul cod citit
         });
       });
+      tg.onEvent("scanQrPopupClosed", function () {
+        // închis de utilizator înainte de 10 s: nu insistăm, butonul de scanare rămâne
+        clearTimeout(scanTimer);
+        scanTimer = null;
+      });
+    } else {
+      showManualOffer();  // Telegram Desktop / web: fără scanner, introducerea manuală e disponibilă direct
     }
   }
   amount.focus();
