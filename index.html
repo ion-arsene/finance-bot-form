@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Cheltuială nouă</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-bg-color, #ffffff);
+    --text: var(--tg-theme-text-color, #1c1c1e);
+    --hint: var(--tg-theme-hint-color, #8e8e93);
+    --field: var(--tg-theme-secondary-bg-color, #f2f2f7);
+    --accent: var(--tg-theme-button-color, #2a78b5);
+    --accent-text: var(--tg-theme-button-text-color, #ffffff);
+    --error: #d93a3a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 20px 16px 96px; background: var(--bg); color: var(--text);
+    font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  h1 { font-size: 20px; margin: 0 0 20px; }
+  .field { margin-bottom: 18px; }
+  label { display: block; font-size: 13px; font-weight: 600; color: var(--hint); margin-bottom: 6px;
+          text-transform: uppercase; letter-spacing: .03em; }
+  label .req { color: var(--error); }
+  label .opt { text-transform: none; font-weight: 400; }
+  input, select, textarea {
+    width: 100%; padding: 12px 14px; border: 2px solid transparent; border-radius: 12px;
+    background: var(--field); color: var(--text); font: inherit; outline: none; appearance: none;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+  .amount-wrap { position: relative; }
+  #amount { font-size: 28px; font-weight: 600; padding-right: 64px; }
+  .currency { position: absolute; right: 16px; top: 50%; transform: translateY(-50%);
+              color: var(--hint); font-weight: 600; }
+  select {
+    background-image: linear-gradient(45deg, transparent 50%, var(--hint) 50%),
+                      linear-gradient(135deg, var(--hint) 50%, transparent 50%);
+    background-position: calc(100% - 20px) 50%, calc(100% - 15px) 50%;
+    background-size: 5px 5px; background-repeat: no-repeat; padding-right: 36px;
+  }
+  textarea { resize: none; min-height: 72px; }
+  .invalid { border-color: var(--error) !important; }
+  .error { color: var(--error); font-size: 13px; margin-top: 6px; min-height: 0; }
+  .error:empty { display: none; }
+  .counter { text-align: right; font-size: 12px; color: var(--hint); margin-top: 4px; }
+  #submit {
+    position: fixed; left: 16px; right: 16px; bottom: 16px; padding: 15px; border: 0; border-radius: 12px;
+    background: var(--accent); color: var(--accent-text); font: 600 17px/1 inherit; font-family: inherit;
+  }
+  body.in-telegram #submit { display: none; } /* în Telegram folosim butonul nativ MainButton */
+  #debug { white-space: pre-wrap; font: 12px monospace; color: var(--hint); }
+</style>
+</head>
+<body>
+<h1>➕ Cheltuială nouă</h1>
+<form id="form" novalidate autocomplete="off">
+  <div class="field">
+    <label for="amount">Sumă <span class="req">*</span></label>
+    <div class="amount-wrap">
+      <input id="amount" name="amount" type="text" inputmode="decimal" placeholder="0,00"
+             maxlength="10" required aria-describedby="amount-error">
+      <span class="currency">MDL</span>
+    </div>
+    <div class="error" id="amount-error" role="alert"></div>
+  </div>
+
+  <div class="field">
+    <label for="date">Data <span class="req">*</span></label>
+    <input id="date" name="date" type="date" required aria-describedby="date-error">
+    <div class="error" id="date-error" role="alert"></div>
+  </div>
+
+  <div class="field">
+    <label for="category">Categorie <span class="req">*</span></label>
+    <select id="category" name="category" required aria-describedby="category-error">
+      <option value="" disabled selected>Alege categoria</option>
+    </select>
+    <div class="error" id="category-error" role="alert"></div>
+  </div>
+
+  <div class="field">
+    <label for="note">Notă <span class="opt">(opțional)</span></label>
+    <textarea id="note" name="note" maxlength="200" placeholder="ex. cumpărături Kaufland"></textarea>
+    <div class="counter"><span id="note-count">0</span>/200</div>
+  </div>
+
+  <button id="submit" type="submit">Salvează cheltuiala</button>
+</form>
+<div id="debug"></div>
+
+<script>
+(function () {
+  "use strict";
+  var MAX_INT_DIGITS = 7;          // până la 9 999 999 — botul respinge oricum peste 1 000 000
+  var MAX_AMOUNT = 1000000;
+  var tg = window.Telegram && window.Telegram.WebApp;
+  var inTelegram = !!(tg && tg.initData);
+
+  var $ = function (id) { return document.getElementById(id); };
+  var amount = $("amount"), date = $("date"), category = $("category"), note = $("note");
+
+  // ---- data implicită: azi, în fusul orar local (nu UTC) ----
+  function localISO(d) {
+    var m = String(d.getMonth() + 1).padStart(2, "0"), day = String(d.getDate()).padStart(2, "0");
+    return d.getFullYear() + "-" + m + "-" + day;
+  }
+  var today = localISO(new Date());
+  date.value = today;
+  date.max = today;
+
+  // ---- categoriile vin de la bot în link: ?c=[[id,"Nume"],...] ----
+  var cats = [];
+  try { cats = JSON.parse(new URLSearchParams(location.search).get("c") || "[]"); } catch (e) { cats = []; }
+  cats.forEach(function (c) {
+    var o = document.createElement("option");
+    o.value = String(c[0]); o.textContent = c[1];
+    category.appendChild(o);
+  });
+  if (!cats.length) {
+    $("category-error").textContent = "Lista de categorii lipsește. Închide și apasă /start în chat.";
+  }
+
+  // ---- sumă: doar cifre și un singur separator zecimal, max 2 zecimale ----
+  function sanitize(v) {
+    v = v.replace(/\./g, ",").replace(/[^\d,]/g, "");
+    var i = v.indexOf(",");
+    var intPart = i < 0 ? v : v.slice(0, i);
+    var dec = i < 0 ? null : v.slice(i + 1).replace(/,/g, "").slice(0, 2);
+    intPart = intPart.replace(/^0+(?=\d)/, "").slice(0, MAX_INT_DIGITS);
+    if (dec !== null && intPart === "") intPart = "0";
+    return dec === null ? intPart : intPart + "," + dec;
+  }
+  amount.addEventListener("beforeinput", function (e) {
+    // blochează tastele care nu sunt cifre / separator înainte să apară în câmp
+    if (e.data && /[^\d.,]/.test(e.data)) e.preventDefault();
+  });
+  amount.addEventListener("input", function () {
+    var clean = sanitize(amount.value);
+    if (clean !== amount.value) amount.value = clean;
+    clearError(amount, "amount-error");
+  });
+  [date, category].forEach(function (el) {
+    el.addEventListener("change", function () { clearError(el, el.id + "-error"); });
+  });
+  note.addEventListener("input", function () { $("note-count").textContent = note.value.length; });
+
+  function setError(el, id, msg) { el.classList.add("invalid"); $(id).textContent = msg; }
+  function clearError(el, id) { el.classList.remove("invalid"); $(id).textContent = ""; }
+
+  function validate() {
+    var ok = true, first = null;
+    var raw = amount.value.trim();
+    var value = raw ? parseFloat(raw.replace(",", ".")) : NaN;
+    if (!raw) { setError(amount, "amount-error", "Suma este obligatorie."); ok = false; first = first || amount; }
+    else if (!(value > 0)) { setError(amount, "amount-error", "Suma trebuie să fie mai mare decât 0."); ok = false; first = first || amount; }
+    else if (value > MAX_AMOUNT) { setError(amount, "amount-error", "Suma depășește 1 000 000 MDL."); ok = false; first = first || amount; }
+    if (!date.value) { setError(date, "date-error", "Alege data."); ok = false; first = first || date; }
+    else if (date.value > today) { setError(date, "date-error", "Data nu poate fi în viitor."); ok = false; first = first || date; }
+    if (!category.value) { setError(category, "category-error", "Alege categoria."); ok = false; first = first || category; }
+    if (first) first.focus();
+    return ok;
+  }
+
+  function payload() {
+    // „150” / „150,” / „150,5” -> „150.00” / „150.00” / „150.50”: text exact, fără erori de float
+    var parts = amount.value.split(",");
+    var exact = (parts[0] || "0") + "." + (parts[1] || "").padEnd(2, "0");
+    return JSON.stringify({
+      v: 1, kind: "expense",
+      amount: exact,
+      date: date.value,
+      category_id: parseInt(category.value, 10),
+      note: note.value.trim()
+    });
+  }
+
+  function submit() {
+    if (!validate()) {
+      if (inTelegram && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred("error");
+      return;
+    }
+    var data = payload();
+    if (inTelegram) {
+      tg.sendData(data);  // Telegram trimite datele botului și închide fereastra
+    } else {
+      $("debug").textContent = "Ar trimite botului:\n" + data;  // test în browser, în afara Telegram
+    }
+  }
+
+  $("form").addEventListener("submit", function (e) { e.preventDefault(); submit(); });
+
+  if (inTelegram) {
+    document.body.classList.add("in-telegram");
+    tg.ready();
+    tg.expand();
+    tg.MainButton.setParams({ text: "Salvează cheltuiala", is_visible: true });
+    tg.MainButton.onClick(submit);
+  }
+  amount.focus();
+})();
+</script>
+</body>
+</html>
