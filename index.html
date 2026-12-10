@@ -286,11 +286,48 @@
 
   // ---- bon fiscal: QR -> https://mev.sfs.md/receipt-verifier/{ECC}/{sumă}/{nr. bon}/{AAAA-LL-ZZ} ----
   var RECEIPT_RE = /^https:\/\/mev\.sfs\.md\/receipt-verifier\/([A-Za-z0-9]{1,20})\/(\d{1,7}(?:\.\d{1,2})?)\/(\d{1,12})\/(\d{4})-(\d{2})-(\d{2})\/?$/;
-  var receiptLink = null;
+  var RECEIPT_TOKEN_RE = /^https:\/\/mev\.sfs\.md\/receipt-verifier\/([A-Za-z0-9]{20,64})\/?$/;
+  var receiptLink = null, receiptFromSfs = false;  // true: suma și data nu sunt în link, le citește botul
+
+  function showAmountDate(show) {
+    amount.closest(".field").hidden = !show;
+    date.closest(".field").hidden = !show;
+  }
+
+  function addAutoCategory() {
+    if (!category.querySelector('option[value="auto"]')) {
+      var o = document.createElement("option");
+      o.value = "auto"; o.textContent = "🤖 Automat (după bon)";
+      category.insertBefore(o, category.options[1]);
+    }
+    category.value = "auto";
+    clearError(category, "category-error");
+  }
 
   function applyReceipt(text, label) {
-    var m = RECEIPT_RE.exec((text || "").trim());
-    if (!m) { $("scan-error").textContent = "Acesta nu e un bon fiscal (cod QR SFS)."; return false; }
+    var clean = (text || "").trim();
+    var mt = RECEIPT_TOKEN_RE.exec(clean);
+    if (mt) {
+      // forma nouă a codului: doar un identificator; suma și data le citește botul de la SFS
+      receiptLink = "https://mev.sfs.md/receipt-verifier/" + mt[1];
+      receiptFromSfs = true;
+      amount.value = ""; date.value = today;
+      showAmountDate(false);
+      [amount, date].forEach(function (el) { clearError(el, el.id + "-error"); });
+      $("scan-error").textContent = "";
+      $("receipt-text").textContent = (label || "Bon scanat") + " · suma și data se citesc de pe bon";
+      $("receipt-banner").hidden = false;
+      addAutoCategory();
+      return true;
+    }
+    var m = RECEIPT_RE.exec(clean);
+    if (!m) {
+      $("scan-error").textContent = "Acesta nu e un bon fiscal (cod QR SFS). Cod citit: «"
+        + (clean.length > 80 ? clean.slice(0, 80) + "…" : clean) + "»";
+      return false;
+    }
+    receiptFromSfs = false;
+    showAmountDate(true);
     var iso = m[4] + "-" + m[5] + "-" + m[6];
     var parts = m[2].split(".");
     receiptLink = m[0];
@@ -303,18 +340,14 @@
     $("scan-error").textContent = "";
     $("receipt-text").textContent = (label || "Bon scanat") + " · " + amount.value + " MDL · " + m[6] + "." + m[5] + "." + m[4];
     $("receipt-banner").hidden = false;
-    if (!category.querySelector('option[value="auto"]')) {
-      var o = document.createElement("option");
-      o.value = "auto"; o.textContent = "🤖 Automat (după bon)";
-      category.insertBefore(o, category.options[1]);
-    }
-    category.value = "auto";
-    clearError(category, "category-error");
+    addAutoCategory();
     return true;
   }
 
   function clearReceipt() {
     receiptLink = null;
+    receiptFromSfs = false;
+    showAmountDate(true);
     amount.readOnly = false; date.readOnly = false;
     amount.value = ""; date.value = today;
     $("receipt-banner").hidden = true;
@@ -400,10 +433,12 @@
     var ok = true, first = null;
     var raw = amount.value.trim();
     var value = raw ? parseFloat(raw.replace(",", ".")) : NaN;
-    if (!raw) { setError(amount, "amount-error", "Suma este obligatorie."); ok = false; first = first || amount; }
+    if (receiptFromSfs) { /* suma și data vin de pe bon, prin bot */ }
+    else if (!raw) { setError(amount, "amount-error", "Suma este obligatorie."); ok = false; first = first || amount; }
     else if (!(value > 0)) { setError(amount, "amount-error", "Suma trebuie să fie mai mare decât 0."); ok = false; first = first || amount; }
     else if (value > MAX_AMOUNT) { setError(amount, "amount-error", "Suma depășește 1 000 000 MDL."); ok = false; first = first || amount; }
-    if (!date.value) { setError(date, "date-error", "Alege data."); ok = false; first = first || date; }
+    if (receiptFromSfs) { /* idem */ }
+    else if (!date.value) { setError(date, "date-error", "Alege data."); ok = false; first = first || date; }
     else if (date.value > today) { setError(date, "date-error", "Data nu poate fi în viitor."); ok = false; first = first || date; }
     if (!category.value) { setError(category, "category-error", "Alege categoria."); ok = false; first = first || category; }
     if (first) first.focus();
@@ -413,12 +448,12 @@
   function payload() {
     // „150” / „150,” / „150,5” -> „150.00” / „150.00” / „150.50”: text exact, fără erori de float
     var parts = amount.value.split(",");
-    var exact = (parts[0] || "0") + "." + (parts[1] || "").padEnd(2, "0");
+    var exact = receiptFromSfs ? "" : (parts[0] || "0") + "." + (parts[1] || "").padEnd(2, "0");
     var auto = category.value === "auto";
     return JSON.stringify({
       v: 2, kind: "expense",
       amount: exact,
-      date: date.value,
+      date: receiptFromSfs ? "" : date.value,
       category_id: auto ? null : parseInt(category.value, 10),
       note: note.value.trim(),
       receipt: receiptLink
