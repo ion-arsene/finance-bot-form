@@ -51,7 +51,7 @@
     background: var(--accent); color: var(--accent-text); font: 600 17px/1 inherit; font-family: inherit;
   }
   body.in-telegram #submit { display: none; } /* în Telegram folosim butonul nativ MainButton */
-  #debug { white-space: pre-wrap; font: 12px monospace; color: var(--hint); }
+  #debug { white-space: pre-wrap; font: 13px monospace; color: var(--text); margin-bottom: 80px; }
 </style>
 </head>
 <body>
@@ -97,7 +97,9 @@
   var MAX_INT_DIGITS = 7;          // până la 9 999 999 — botul respinge oricum peste 1 000 000
   var MAX_AMOUNT = 1000000;
   var tg = window.Telegram && window.Telegram.WebApp;
-  var inTelegram = !!(tg && tg.initData);
+  // Deschis din butonul de tastatură, initData vine gol — platforma e semnalul corect:
+  // Telegram o setează (ios, android, tdesktop, macos, web…), în browser rămâne „unknown”.
+  var inTelegram = !!(tg && tg.platform && tg.platform !== "unknown");
 
   var $ = function (id) { return document.getElementById(id); };
   var amount = $("amount"), date = $("date"), category = $("category"), note = $("note");
@@ -177,6 +179,12 @@
     });
   }
 
+  function showDebug(text) {
+    var d = $("debug");
+    d.textContent = text;
+    d.scrollIntoView({ behavior: "smooth", block: "end" });
+  }
+
   function submit() {
     if (!validate()) {
       if (inTelegram && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred("error");
@@ -184,9 +192,13 @@
     }
     var data = payload();
     if (inTelegram) {
-      tg.sendData(data);  // Telegram trimite datele botului și închide fereastra
+      try {
+        tg.sendData(data);  // Telegram trimite datele botului și închide fereastra
+      } catch (e) {
+        showDebug("⚠️ Nu am putut trimite cheltuiala (" + e.message + "). Închide formularul și folosește /cheltuiala.");
+      }
     } else {
-      $("debug").textContent = "Ar trimite botului:\n" + data;  // test în browser, în afara Telegram
+      showDebug("Ar trimite botului:\n" + data);  // test în browser, în afara Telegram
     }
   }
 
